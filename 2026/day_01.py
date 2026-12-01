@@ -5,14 +5,14 @@ from aoc import AocDay
 from math import prod
 
 class AocDay1(AocDay):
-
+    def parse(self,data):
+        return Counter([int(i) for i in data.splitlines()])
+    
     def run_silver(self,data):
-        c = Counter([int(i) for i in data.splitlines()])
-        return prod([i[0] for i in c.most_common(3)])
+        return prod([i[0] for i in self.parse(data).most_common(3)])
         
     def run_gold(self,data):
-        c = Counter([int(i) for i in data.splitlines()])
-        return prod([i[0] for i in c.most_common()[:-3-1:-1]])
+        return prod([i[0] for i in self.parse(data).most_common()[:-3-1:-1]])
 
 if __name__ == "__main__":
 
