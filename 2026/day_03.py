@@ -5,12 +5,9 @@ from aoc import AocDay
 
 class AocDay3(AocDay):
 
-    def parse(self,data):
-        data = data.splitlines()
-        return set((x,y) for (x,y) in product(range(len(data[0])),range(len(data))) if data[y][x] == "#")
-
     def count_squares(self,data,discard):
-        map = self.parse(data)
+        data = data.splitlines()
+        map = set((x,y) for (x,y) in product(range(len(data[0])),range(len(data))) if data[y][x] == "#")
         squares = set()
         translate = lambda tree,dx,dy: (tree[0]-dy,tree[1]+dx)
 
