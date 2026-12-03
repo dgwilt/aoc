@@ -15,21 +15,19 @@ class AocDay3(AocDay):
                 map.add((x,y))
         return map
 
-    def count_squares(self,data,filter):
+    def count_squares(self,data,discard):
         map = self.parse(data)
         squares = set()
+        translate = lambda tree,dx,dy: (tree[0]-dy,tree[1]+dx)
 
         for (tl,tr) in combinations(map,2):
-            if filter(tl,tr): continue
+            if discard(tl,tr): continue
             if tl[0] > tr[0]: tl,tr = tr,tl # Make sure tr is to the right of tl
-
-            tl_x,tl_y = tl
-            tr_x,tr_y = tr                
             # trees form top edge
-            dx = tr_x - tl_x
-            dy = tr_y - tl_y
-            bl = (tl_x - dy,tl_y + dx)
-            br = (tr_x - dy,tr_y + dx)
+            dx = tr[0] - tl[0]
+            dy = tr[1] - tl[1]
+            bl = translate(tl,dx,dy)
+            br = translate(tr,dx,dy)
             if bl in map and br in map:
                 corners = (tl,tr,bl,br)
                 squares.add(tuple(sorted(corners)))
