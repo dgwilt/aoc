@@ -3,27 +3,29 @@ from itertools import combinations, product
 from sys import argv
 from aoc import AocDay
 
+X,Y = 0,1
+
 class AocDay3(AocDay):
 
     def count_squares(self,data,keep):
         data = data.splitlines()
         trees = set((x,y) for (x,y) in product(range(len(data[0])),range(len(data))) if data[y][x] == "#")
         squares = set()
-        translate = lambda tree,dx,dy: (tree[0]-dy,tree[1]+dx)
+        translate = lambda tree,dx,dy: (tree[X]-dy,tree[Y]+dx)
 
         for ts in filter(keep,combinations(trees,2)):
             tl,tr = sorted(ts) # trees form top edge (top-left, top-right)
-            dx, dy = tr[0] - tl[0], tr[1] - tl[1]
+            dx, dy = tr[X] - tl[X], tr[Y] - tl[Y]
             if (bl := translate(tl,dx,dy)) in trees and (br := translate(tr,dx,dy)) in trees:
                 squares.add(tuple(sorted((tl,tr,bl,br)))) # Can't just count because slanted squares have 2 top edges so there are duplicates
         return len(squares)
 
     def run_silver(self,data):
-        horizontal = lambda ts: ts[0][1] == ts[1][1]
+        horizontal = lambda ts: ts[0][Y] == ts[1][Y]
         return self.count_squares(data,horizontal)
         
     def run_gold(self,data):
-        not_vertical = lambda ts: ts[0][0] != ts[1][0]
+        not_vertical = lambda ts: ts[0][X] != ts[1][X]
         return self.count_squares(data,not_vertical)
 
 if __name__ == "__main__":
