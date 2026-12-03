@@ -7,13 +7,7 @@ class AocDay3(AocDay):
 
     def parse(self,data):
         data = data.splitlines()
-        ydim = len(data)
-        xdim = len(data[0])
-        map = set()
-        for (x,y) in product(range(xdim),range(ydim)):
-            if data[y][x] == "#":
-                map.add((x,y))
-        return map
+        return set((x,y) for (x,y) in product(range(len(data[0])),range(len(data))) if data[y][x] == "#")
 
     def count_squares(self,data,discard):
         map = self.parse(data)
@@ -24,13 +18,9 @@ class AocDay3(AocDay):
             if discard(tl,tr): continue
             if tl[0] > tr[0]: tl,tr = tr,tl # Make sure tr is to the right of tl
             # trees form top edge
-            dx = tr[0] - tl[0]
-            dy = tr[1] - tl[1]
-            bl = translate(tl,dx,dy)
-            br = translate(tr,dx,dy)
-            if bl in map and br in map:
-                corners = (tl,tr,bl,br)
-                squares.add(tuple(sorted(corners)))
+            dx, dy = tr[0] - tl[0], tr[1] - tl[1]
+            if (bl := translate(tl,dx,dy)) in map and (br := translate(tr,dx,dy)) in map:
+                squares.add(tuple(sorted((tl,tr,bl,br)))) # Can't just count because slanted squares have 2 top edges so there are duplicates
         return len(squares)
 
     def run_silver(self,data):
