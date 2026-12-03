@@ -5,28 +5,26 @@ from aoc import AocDay
 
 class AocDay3(AocDay):
 
-    def count_squares(self,data,discard):
+    def count_squares(self,data,keep):
         data = data.splitlines()
-        map = set((x,y) for (x,y) in product(range(len(data[0])),range(len(data))) if data[y][x] == "#")
+        trees = set((x,y) for (x,y) in product(range(len(data[0])),range(len(data))) if data[y][x] == "#")
         squares = set()
         translate = lambda tree,dx,dy: (tree[0]-dy,tree[1]+dx)
 
-        for (tl,tr) in combinations(map,2):
-            if discard(tl,tr): continue
-            if tl[0] > tr[0]: tl,tr = tr,tl # Make sure tr is to the right of tl
-            # trees form top edge
+        for ts in filter(keep,combinations(trees,2)):
+            tl,tr = sorted(ts) # trees form top edge (top-left, top-right)
             dx, dy = tr[0] - tl[0], tr[1] - tl[1]
-            if (bl := translate(tl,dx,dy)) in map and (br := translate(tr,dx,dy)) in map:
+            if (bl := translate(tl,dx,dy)) in trees and (br := translate(tr,dx,dy)) in trees:
                 squares.add(tuple(sorted((tl,tr,bl,br)))) # Can't just count because slanted squares have 2 top edges so there are duplicates
         return len(squares)
 
     def run_silver(self,data):
-        not_horizontal = lambda t0,t1: t0[1] != t1[1]
-        return self.count_squares(data,not_horizontal)
+        horizontal = lambda ts: ts[0][1] == ts[1][1]
+        return self.count_squares(data,horizontal)
         
     def run_gold(self,data):
-        vertical = lambda t0,t1: t0[0] == t1[0]
-        return self.count_squares(data,vertical)
+        not_vertical = lambda ts: ts[0][0] != ts[1][0]
+        return self.count_squares(data,not_vertical)
 
 if __name__ == "__main__":
 
