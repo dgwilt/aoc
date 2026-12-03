@@ -19,19 +19,19 @@ class AocDay3(AocDay):
         map = self.parse(data)
         squares = set()
 
-        for (t0,t1) in combinations(map,2):
-            if filter(t0,t1): continue
-            if t0[0] > t1[0]: t0,t1 = t1,t0 # Make sure t1 is to the right of t0
+        for (tl,tr) in combinations(map,2):
+            if filter(tl,tr): continue
+            if tl[0] > tr[0]: tl,tr = tr,tl # Make sure tr is to the right of tl
 
-            tx0,ty0 = t0
-            tx1,ty1 = t1                
+            tl_x,tl_y = tl
+            tr_x,tr_y = tr                
             # trees form top edge
-            dx = tx1 - tx0
-            dy = ty1 - ty0
-            bl = (tx0-dy,ty0+dx)
-            br = (tx1-dy,ty1+dx)
+            dx = tr_x - tl_x
+            dy = tr_y - tl_y
+            bl = (tl_x - dy,tl_y + dx)
+            br = (tr_x - dy,tr_y + dx)
             if bl in map and br in map:
-                corners = (t0,t1,bl,br)
+                corners = (tl,tr,bl,br)
                 squares.add(tuple(sorted(corners)))
         return len(squares)
 
