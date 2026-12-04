@@ -11,10 +11,10 @@ class AocDay3(AocDay):
         data = data.splitlines()
         trees = set((x,y) for (x,y) in product(range(len(data[0])),range(len(data))) if data[y][x] == "#")
         squares = set()
-        translate = lambda tree,dx,dy: (tree[X]-dy,tree[Y]+dx)
+        translate = lambda tree,dx,dy: (tree[X]-dy,tree[Y]+dx) # From top corner to bottom corner
 
         for ts in filter(keep,combinations(trees,2)):
-            tl,tr = sorted(ts) # trees form top edge (top-left, top-right)
+            tl,tr = sorted(ts) # trees form the top edge (top-left, top-right)
             dx, dy = tr[X] - tl[X], tr[Y] - tl[Y]
             if (bl := translate(tl,dx,dy)) in trees and (br := translate(tr,dx,dy)) in trees:
                 squares.add(tuple(sorted((tl,tr,bl,br)))) # Can't just count because slanted squares have 2 top edges so there are duplicates
