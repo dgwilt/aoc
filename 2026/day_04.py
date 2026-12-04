@@ -8,8 +8,7 @@ class AocDay4(AocDay):
         l, QM = len(barcode), set(["?"])
         barcode += "?" * l # pad to allow for inequal splitting
         return next(inst for inst in range(1,l+1) 
-                    if all(len(set(barcode[start+offset] for start in range(0,l,inst)) - QM) <= 1 
-                           for offset in range(inst)))
+                    if all(len(set(barcode[pos::inst]) - QM) <= 1 for pos in range(inst)))
 
     def run_silver(self,data):
         return sum(self.min_inst(b) for b in data.splitlines())
