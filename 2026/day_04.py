@@ -5,10 +5,8 @@ from aoc import AocDay
 class AocDay4(AocDay):
 
     def min_inst(self,barcode):
-        l, QM = len(barcode), set(["?"])
-        barcode += "?" * l # pad to allow for inequal splitting
-        return next(inst for inst in range(1,l+1) 
-                    if all(len(set(barcode[pos::inst]) - QM) <= 1 for pos in range(inst)))
+        return next(inst for inst in range(1,len(barcode)+1) 
+                    if all(len(set(barcode[pos::inst].replace("?",""))) <= 1 for pos in range(inst)))
 
     def run_silver(self,data):
         return sum(self.min_inst(b) for b in data.splitlines())
