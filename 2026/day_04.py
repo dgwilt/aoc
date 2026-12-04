@@ -7,10 +7,9 @@ class AocDay4(AocDay):
     def process_barcode(self,barcode):
         l, QM = len(barcode), set(["?"])
         barcode += "?" * l # pad to allow for inequal splitting
-        for patlen in range(1,l+1):
-            printer = [barcode[s:s+patlen] for s in range(0,l,patlen)]
-            if all(len(set(p[i] for p in printer) - QM) <= 1 for i in range(patlen)):
-                return patlen
+        return next(patlen for patlen in range(1,l+1) 
+                    if all(len(set(barcode[start+offset] for start in range(0,l,patlen)) - QM) <= 1 
+                           for offset in range(patlen)))
 
     def run_silver(self,data):
         return sum(self.process_barcode(b) for b in data.splitlines())
