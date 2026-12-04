@@ -4,18 +4,18 @@ from aoc import AocDay
 
 class AocDay4(AocDay):
 
-    def process_barcode(self,barcode):
+    def min_inst(self,barcode):
         l, QM = len(barcode), set(["?"])
         barcode += "?" * l # pad to allow for inequal splitting
-        return next(patlen for patlen in range(1,l+1) 
-                    if all(len(set(barcode[start+offset] for start in range(0,l,patlen)) - QM) <= 1 
-                           for offset in range(patlen)))
+        return next(inst for inst in range(1,l+1) 
+                    if all(len(set(barcode[start+offset] for start in range(0,l,inst)) - QM) <= 1 
+                           for offset in range(inst)))
 
     def run_silver(self,data):
-        return sum(self.process_barcode(b) for b in data.splitlines())
+        return sum(self.min_inst(b) for b in data.splitlines())
         
     def run_gold(self,data):
-        return self.process_barcode(data.replace("\n",""))
+        return self.min_inst(data.replace("\n",""))
 
 if __name__ == "__main__":
 
