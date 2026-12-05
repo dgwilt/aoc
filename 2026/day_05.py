@@ -26,15 +26,13 @@ class AocDay5(AocDay):
     def run_buttons(self,data,keep):
         buttons = self.parse(data)
         todo = deque([("0",0)])
-        visited = set()
+        seen = set()
         while todo:
             disp,depth = todo.popleft()
-            if (i := int(disp)) in visited: continue
-            visited.add(i)
-            for b in buttons:
-                if keep(nxt := (b(disp),depth+1)):
-                    todo.append(nxt)
-        return sum(visited)
+            if (i := int(disp)) in seen: continue
+            seen.add(i)
+            todo.extend(nxt for b in buttons if keep(nxt := (b(disp),depth+1)))
+        return sum(seen)
 
     def run_silver(self,data):
         three_presses = lambda nxt: nxt[1] <= 3
