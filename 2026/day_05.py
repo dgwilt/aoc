@@ -23,31 +23,26 @@ class AocDay5(AocDay):
             buttons.append(f)
         return buttons
 
-    def run_silver(self,data):
+    def run_buttons(self,data,keep):
         buttons = self.parse(data)
         todo = deque([("0",0)])
         visited = set()
         while todo:
             disp,depth = todo.popleft()
-            if int(disp) in visited: continue
-            visited.add(int(disp))
-            if depth == 3: continue
+            if (i := int(disp)) in visited: continue
+            visited.add(i)
             for b in buttons:
-                todo.append((b(disp),depth+1))
-        return sum(visited)
-
-    def run_gold(self,data):
-        buttons = self.parse(data)
-        todo = deque(["0"])
-        visited = set()
-        while todo:
-            disp = todo.popleft()
-            if int(disp) in visited: continue
-            visited.add(int(disp))
-            for b in buttons:
-                if len(nxt := b(disp)) <= 4:
+                if keep(nxt := (b(disp),depth+1)):
                     todo.append(nxt)
         return sum(visited)
+
+    def run_silver(self,data):
+        three_presses = lambda nxt: nxt[1] <= 3
+        return self.run_buttons(data,three_presses)
+
+    def run_gold(self,data):
+        max_four_digits = lambda nxt: len(nxt[0]) <= 4
+        return self.run_buttons(data,max_four_digits)
 
 if __name__ == "__main__":
 
