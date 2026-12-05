@@ -28,10 +28,10 @@ class AocDay5(AocDay):
         todo = deque([("0",0)])
         seen = set()
         while todo:
-            disp,depth = todo.popleft()
+            disp,presses = todo.popleft()
             if (i := int(disp)) in seen: continue
             seen.add(i)
-            todo.extend(nxt for b in buttons if keep(nxt := (b(disp),depth+1)))
+            todo.extend(nxt for b in buttons if keep(nxt := (b(disp),presses+1)))
         return sum(seen)
 
     def run_silver(self,data):
