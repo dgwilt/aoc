@@ -1,14 +1,13 @@
 #!/usr/bin/env python3 
-from itertools import combinations, product
+from itertools import combinations
 from collections import defaultdict
 from sys import argv
 from aoc import AocDay
-from math import prod
 import networkx as nx
 
 class AocDay6(AocDay):
 
-    def run_silver(self,data):
+    def build_grid(self,data,silver=False):
         G = nx.Graph()
         for line in data.splitlines():
             fr,tos = line.split("-")
@@ -16,105 +15,54 @@ class AocDay6(AocDay):
             tos = [int(i) for i in tos.split(",")]
             for to in tos:
                 G.add_edge(fr,to)
+        # Find the 4 corners
         corners = sorted([n for n in G if len(list(G.neighbors(n))) == 2])
-        edges = defaultdict(list)
+        # Find the 4 edges
+        edge_candidates = defaultdict(list)
         for c1,c2 in combinations(corners,2):
             edge = nx.shortest_path_length(G,c1,c2)
-            edges[edge].append(sorted((c1,c2)))
-        shortest = min(edges.keys())
-        edges = edges[shortest]
+            edge_candidates[edge].append(sorted((c1,c2)))
+        shortest = min(edge_candidates.keys())
+        edges = edge_candidates[shortest]
+        # Create an initial grid
         N = edges[0]
-        for e in edges[1:]:
-            if len(set(N).intersection(set(e))) == 0:
-                S = e
-                break
-        W, E = None,None
-        for e in edges[1:]:
-            if e != S:
-                if W == None:
-                    W = e
-                else:
-                    E = e
-        N_edge = nx.shortest_path(G,*N)
-        S_edge = nx.shortest_path(G,*S)
-        W_edge = nx.shortest_path(G,*W)
-        E_edge = nx.shortest_path(G,*E)
-        mid = len(N_edge)//2
-        centre = set(nx.shortest_path(G,N_edge[mid],S_edge[mid])).intersection(set(nx.shortest_path(G,W_edge[mid],E_edge[mid])))
-        return list(centre)[0]
+        nw,ne = N[0],N[-1]
+        sw = next(c for c in next(edge for edge in edges[1:] if nw in edge) if c != nw)
+        se = next(c for c in next(edge for edge in edges[1:] if ne in edge) if c != ne)
+        w_edge = nx.shortest_path(G,nw,sw)
+        e_edge = nx.shortest_path(G,ne,se)
+        if silver:
+            grid = {(x,y):id for y,(w_bulb,e_bulb) in enumerate(zip(w_edge,e_edge)) 
+                    for x,id in enumerate(nx.shortest_path(G,w_bulb,e_bulb))}
+        else:
+            grid = {id:(x,y) for y,(w_bulb,e_bulb) in enumerate(zip(w_edge,e_edge)) 
+                    for x,id in enumerate(nx.shortest_path(G,w_bulb,e_bulb))}
+
+        return grid,len(w_edge)
+
+    def run_silver(self,data):
+        grid,dim = self.build_grid(data,True)
+        mid = dim//2
+        return grid[(mid,mid)]
 
     def align(self,grid,dim):
         rotate_90 = lambda grid: {id:(y,dim-1-x) for id,(x,y) in grid.items()}
         flip = lambda grid: {id:(dim-1-x,y) for id,(x,y) in grid.items()}
-        checks = {(29,59):2, (56,35):3}
-        lock_id = 1
-        lock_x = 47
-        lock_y = 30
+        checks = {2:(29,59), 3:(56,35)}
+        lock_id,lock_x,lock_y = 1,47,30
         for _ in range(2):
-            grid = flip(grid)
             for _ in range(4):
-                grid = rotate_90(grid)
                 lock_pos = grid[lock_id]
                 dx = lock_pos[0] - lock_x
                 dy = lock_pos[1] - lock_y
-                if all(grid[id] == (x+dx,y+dy) for (x,y),id in checks.items()):
-                    return {id:(x-dx,y-dy) for id,(x,y) in grid.items()}
+                if all(grid[id] == (x+dx, y+dy) for id,(x,y) in checks.items()):
+                    return {id:(x-dx, y-dy) for id,(x,y) in grid.items()}
+                grid = rotate_90(grid)
+            grid = flip(grid)
 
     def run_gold(self,data):
-        G = nx.Graph()
-        for line in data.splitlines():
-            fr,tos = line.split("-")
-            fr = int(fr)
-            tos = [int(i) for i in tos.split(",")]
-            for to in tos:
-                G.add_edge(fr,to)
-        corners = sorted([n for n in G if len(list(G.neighbors(n))) == 2])
-        edges = defaultdict(list)
-        for c1,c2 in combinations(corners,2):
-            edge = nx.shortest_path_length(G,c1,c2)
-            edges[edge].append(sorted((c1,c2)))
-        shortest = min(edges.keys())
-        edges = edges[shortest]
-        N = edges[0]
-        for e in edges[1:]:
-            if len(set(N).intersection(set(e))) == 0:
-                S = e
-                break
-        W, E = None,None
-        for e in edges[1:]:
-            if e != S:
-                if W == None:
-                    W = e
-                else:
-                    E = e
-        N_edge = nx.shortest_path(G,*N)
-        S_edge = nx.shortest_path(G,*S)
-        W_edge = nx.shortest_path(G,*W)
-        E_edge = nx.shortest_path(G,*E)
-        nw = N_edge[0]
-        ne = N_edge[-1]
-        if W_edge[0] == nw:
-            pass
-        elif W_edge[-1] == nw:
-            W_edge = W_edge[::-1]
-        elif E_edge[0] == nw:
-            W,E = E,W
-        elif E_edge[-1] == nw:
-            W_edge = W_edge[::-1]
-        if E_edge[0] == ne:
-            pass
-        elif E_edge[-1] == ne:
-            E_edge = E_edge[::-1]
-        if W_edge[-1] == S_edge[0]:
-            pass
-        else:
-            S_edge = S_edge[::-1]
-
-        grid = {}
-        for y,(w_bulb,e_bulb) in enumerate(zip(W_edge,E_edge)):
-            grid.update({id:(x,y) for x,id in enumerate(nx.shortest_path(G,w_bulb,e_bulb))})
-
-        grid = self.align(grid,len(N_edge))
+        grid,dim = self.build_grid(data)
+        grid = self.align(grid,dim)
         return grid[2026]
 
 if __name__ == "__main__":
