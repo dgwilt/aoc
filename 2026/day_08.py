@@ -15,8 +15,7 @@ class AocDay8(AocDay):
         pwd, pstart, plen = self.parse(data)
         n, chopped = 0,0
         while chopped < pstart+plen:
-            pwd += pwd[:(n+1)][::-1]
-            pwd = pwd[1:]
+            pwd = pwd[1:] + pwd[:(n+1)][::-1]
             chopped += n
             n += 1
         return pwd[pstart-n:pstart-n+plen]
@@ -35,13 +34,11 @@ class AocDay8(AocDay):
     def run_gold(self,data):
         pwd, pstart, plen = self.parse(data)
         pstart += 100000000000000
-        seedlen = len(pwd)
-        result = ""
+        seedlen, result = len(pwd), ""
         for tgt_ix in range(pstart, pstart+plen):
             cur_ix = tgt_ix
             while cur_ix >= seedlen:
-                appended_ix = cur_ix - seedlen
-                round = self.get_round(appended_ix)
+                round = self.get_round(cur_ix - seedlen)
                 blk_offset = cur_ix - (seedlen + round*(round+1)//2)
                 cur_ix = 2*round - blk_offset
             result += pwd[cur_ix]
