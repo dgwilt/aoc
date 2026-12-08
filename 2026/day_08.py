@@ -4,13 +4,16 @@ from aoc import AocDay
 
 class AocDay8(AocDay):
 
-    def run_silver(self,data):
+    def parse(self,data):
         data = data.splitlines()
         pwd = data[0].split()[1]
         pstart = int(data[1].split()[2]) - 1
         plen = int(data[2].split()[2])
-        n = 0
-        chopped = 0
+        return pwd, pstart, plen
+    
+    def run_silver(self,data):
+        pwd, pstart, plen = self.parse(data)
+        n, chopped = 0,0
         while chopped < pstart+plen:
             pwd += pwd[:(n+1)][::-1]
             pwd = pwd[1:]
@@ -30,19 +33,17 @@ class AocDay8(AocDay):
         return low
     
     def run_gold(self,data):
-        data = data.splitlines()
-        pwd = data[0].split()[1]
-        pstart = int(data[1].split()[2]) + 100000000000000 - 1
-        plen = int(data[2].split()[2])
+        pwd, pstart, plen = self.parse(data)
+        pstart += 100000000000000
         seedlen = len(pwd)
         result = ""
         for tgt_ix in range(pstart, pstart+plen):
             cur_ix = tgt_ix
-            while cur_ix >= len(pwd):
+            while cur_ix >= seedlen:
                 appended_ix = cur_ix - seedlen
                 round = self.get_round(appended_ix)
                 blk_offset = cur_ix - (seedlen + round*(round+1)//2)
-                cur_ix = 2*round - blk_offset 
+                cur_ix = 2*round - blk_offset
             result += pwd[cur_ix]
         return result
 
