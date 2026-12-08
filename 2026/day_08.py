@@ -6,19 +6,19 @@ class AocDay8(AocDay):
 
     def parse(self,data):
         data = data.splitlines()
-        pwd = data[0].split()[1]
+        seed = data[0].split()[1]
         pstart = int(data[1].split()[2]) - 1
         plen = int(data[2].split()[2])
-        return pwd, pstart, plen
+        return seed, pstart, plen
     
     def run_silver(self,data):
-        pwd, pstart, plen = self.parse(data)
+        seed, pstart, plen = self.parse(data)
         n, chopped = 0,0
         while chopped < pstart+plen:
-            pwd = pwd[1:] + pwd[:(n+1)][::-1]
+            seed = seed[1:] + seed[:(n+1)][::-1]
             chopped += n
             n += 1
-        return pwd[pstart-n:pstart-n+plen]
+        return seed[pstart-n:pstart-n+plen]
 
     def get_round(self,target):
         lo, hi = 0, target + 1
