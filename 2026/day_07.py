@@ -6,36 +6,36 @@ from pulp import LpProblem, LpVariable, PULP_CBC_CMD, LpInteger
 
 class AocDay7(AocDay):
 
-    def addvars(self,vars,xvars,yvars):
+    def addvars(self,vars,xs,ys):
         for var in vars:
-            if var not in xvars:
-                xvars[var] = LpVariable(f"x_{var}", cat=LpInteger)
-                yvars[var] = LpVariable(f"y_{var}", cat=LpInteger)
+            if var not in xs:
+                xs[var] = LpVariable(f"x_{var}", cat=LpInteger)
+                ys[var] = LpVariable(f"y_{var}", cat=LpInteger)
 
     def find(self,data,item):
         prob = LpProblem()
-        xvars, yvars = {}, {}
+        xs, ys = {}, {}
         for inst in data.splitlines():
             if m := match(r"(\w+) is at (-?\d+),(-?\d+)",inst):
                 loc,x,y = m.groups()
-                self.addvars([loc],xvars,yvars)
-                prob += xvars[loc] == int(x)
-                prob += yvars[loc] == int(y)
+                self.addvars([loc],xs,ys)
+                prob += xs[loc] == int(x)
+                prob += ys[loc] == int(y)
 
             elif m := match(r"(\w+) is ([-+]\d+),([-+]\d+) from (\w+)",inst):
                 loca,x,y,locb = m.groups()
-                self.addvars([loca,locb],xvars,yvars)
-                prob += xvars[loca] == xvars[locb] + int(x)
-                prob += yvars[loca] == yvars[locb] + int(y)
+                self.addvars([loca,locb],xs,ys)
+                prob += xs[loca] == xs[locb] + int(x)
+                prob += ys[loca] == ys[locb] + int(y)
 
             elif m := match(r"(\w+) is between (\w+) and (\w+)",inst):
                 mid,out1,out2 = m.groups()
-                self.addvars([mid,out1,out2],xvars,yvars)
-                prob += 2 * xvars[mid] == xvars[out1] + xvars[out2]
-                prob += 2 * yvars[mid] == yvars[out1] + yvars[out2]
+                self.addvars([mid,out1,out2],xs,ys)
+                prob += 2 * xs[mid] == xs[out1] + xs[out2]
+                prob += 2 * ys[mid] == ys[out1] + ys[out2]
 
         prob.solve(PULP_CBC_CMD(msg=False))
-        return f"{int(xvars[item].value())},{int(yvars[item].value())}"
+        return f"{int(xs[item].value())},{int(ys[item].value())}"
 
     def run_silver(self,data):
         return self.find(data,"SHOVEL")
