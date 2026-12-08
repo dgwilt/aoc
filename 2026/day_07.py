@@ -1,36 +1,29 @@
 #!/usr/bin/env python3 
 from sys import argv
 from aoc import AocDay
-from re import match
+from re import match, findall
 from pulp import LpProblem, LpVariable, PULP_CBC_CMD, LpInteger
 
 class AocDay7(AocDay):
 
-    def addvars(self,vars,xs,ys):
-        for var in vars:
-            if var not in xs:
-                xs[var] = LpVariable(f"x_{var}", cat=LpInteger)
-                ys[var] = LpVariable(f"y_{var}", cat=LpInteger)
-
     def find(self,data,item):
         prob = LpProblem()
-        xs, ys = {}, {}
+        locations = set(findall(r"\b([A-Z]+)\b",data))
+        xs = {l: LpVariable(f"x_{l}", cat=LpInteger) for l in locations}
+        ys = {l: LpVariable(f"y_{l}", cat=LpInteger) for l in locations}
         for inst in data.splitlines():
             if m := match(r"(\w+) is at (-?\d+),(-?\d+)",inst):
                 loc,x,y = m.groups()
-                self.addvars([loc],xs,ys)
                 prob += xs[loc] == int(x)
                 prob += ys[loc] == int(y)
 
             elif m := match(r"(\w+) is ([-+]\d+),([-+]\d+) from (\w+)",inst):
-                loca,x,y,locb = m.groups()
-                self.addvars([loca,locb],xs,ys)
-                prob += xs[loca] == xs[locb] + int(x)
-                prob += ys[loca] == ys[locb] + int(y)
+                loc1,x,y,loc0 = m.groups()
+                prob += xs[loc1] == xs[loc0] + int(x)
+                prob += ys[loc1] == ys[loc0] + int(y)
 
             elif m := match(r"(\w+) is between (\w+) and (\w+)",inst):
                 mid,out1,out2 = m.groups()
-                self.addvars([mid,out1,out2],xs,ys)
                 prob += 2 * xs[mid] == xs[out1] + xs[out2]
                 prob += 2 * ys[mid] == ys[out1] + ys[out2]
 
