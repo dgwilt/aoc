@@ -1,123 +1,48 @@
 #!/usr/bin/env python3 
-from itertools import combinations, product
-from collections import defaultdict
 from sys import argv
 from aoc import AocDay
-from re import match, sub
-from math import prod
-import networkx as nx
+from re import match
+from pulp import LpProblem, LpVariable, PULP_CBC_CMD, LpInteger
 
 class AocDay7(AocDay):
 
-    def run_silver(self,data):
-        locations = {}
-        offsets = {}
-        midpoints = {}
-        extrapolate = {}
+    def addvars(self,vars,xvars,yvars):
+        for var in vars:
+            if var not in xvars:
+                xvars[var] = LpVariable(f"x_{var}", cat=LpInteger)
+                yvars[var] = LpVariable(f"y_{var}", cat=LpInteger)
+
+    def find(self,data,item):
+        prob = LpProblem()
+        xvars, yvars = {}, {}
         for inst in data.splitlines():
             if m := match(r"(\w+) is at (-?\d+),(-?\d+)",inst):
                 loc,x,y = m.groups()
-                locations[loc] = (int(x),int(y))
+                self.addvars([loc],xvars,yvars)
+                prob += xvars[loc] == int(x)
+                prob += yvars[loc] == int(y)
+
             elif m := match(r"(\w+) is ([-+]\d+),([-+]\d+) from (\w+)",inst):
-                loca,x,y,locb = m.groups()                
-                offsets[loca] = (locb,int(x),int(y))
-                # offsets[locb] = (loca,-int(x),-int(y))
+                loca,x,y,locb = m.groups()
+                self.addvars([loca,locb],xvars,yvars)
+                prob += xvars[loca] == xvars[locb] + int(x)
+                prob += yvars[loca] == yvars[locb] + int(y)
+
             elif m := match(r"(\w+) is between (\w+) and (\w+)",inst):
-                loca,locb,locc = m.groups()
-                midpoints[loca] = (locb,locc)
-                extrapolate[locb] = (locc,loca)
-                extrapolate[locc] = (locb,loca)
+                mid,out1,out2 = m.groups()
+                self.addvars([mid,out1,out2],xvars,yvars)
+                prob += 2 * xvars[mid] == xvars[out1] + xvars[out2]
+                prob += 2 * yvars[mid] == yvars[out1] + yvars[out2]
 
-        return self.where("SHOVEL",[],locations,offsets,midpoints,extrapolate)
+        prob.solve(PULP_CBC_CMD(msg=False))
+        return f"{int(xvars[item].value())},{int(yvars[item].value())}"
 
-    def where(self,loc,tries,locations,offsets,midpoints,extrapolate):
-        print(loc)
-        if loc in locations:
-            return locations[loc]
-        if loc in midpoints:
-            locb,locc = midpoints[loc]
-            if locb not in tries and locc not in tries:
-                x0,y0 = self.where(locb,tries+[loc],locations,offsets,midpoints,extrapolate)
-                x1,y1 = self.where(locc,tries+[loc],locations,offsets,midpoints,extrapolate)
-                ans = ((x0+x1)//2,(y0+y1)//2)
-                locations[loc] = ans
-                del midpoints[loc]
-                return ans
-        if loc in extrapolate:
-            loc0,loc1 = extrapolate[loc]
-            if loc0 not in tries and loc1 not in tries:
-                x0,y0 = self.where(loc0,tries+[loc],locations,offsets,midpoints,extrapolate)
-                x1,y1 = self.where(loc1,tries+[loc],locations,offsets,midpoints,extrapolate)
-                ans = (2*x1-x0,2*y1-y0)
-                locations[loc] = ans
-                del extrapolate[loc]
-                return ans
-        if loc in offsets:
-            locb,x,y = offsets[loc]
-            if locb not in tries:
-                x0,y0 = self.where(locb,tries+[loc],locations,offsets,midpoints,extrapolate)
-                ans = (x0+x,y0+y)
-                locations[loc] = ans
-                del offsets[loc]
-                return ans
-        assert(False)
-
-    def get(self,loc,calc,locations):
-        print(loc)
-        if loc in locations:
-            return locations[loc]
-        else:
-            for c in calc[loc]:
-                need,fn = c
-                for n in need:
-                    if n not in locations:
-                        res = self.get(n,calc,locations)
-                        if res is not None:
-                            locations[n] = res
-                if all(n in locations for n in need):
-                    return fn(*[locations[n] for n in need])
-
-        return None
+    def run_silver(self,data):
+        return self.find(data,"SHOVEL")
     
     def run_gold(self,data):
-        midpoint_aliases = defaultdict(set)
+        return self.find(data,"X")
 
-        for inst in data.splitlines():
-            if m := match(r"(\w+) is between (\w+) and (\w+)",inst):
-                mid,out1,out2 = m.groups()
-                midpoint_aliases[(out1,out2)].add(mid)
-                midpoint_aliases[(out2,out1)].add(mid)
-
-        all_aliases = set()
-        for v in midpoint_aliases.values():
-            if len(v) > 1:
-                all_aliases.add(tuple(sorted(list(v))))
-
-        locations = {}
-        calc = defaultdict(list)
-
-        for fr,to in all_aliases:
-            data = sub(rf"\b{fr}\b",f"{to}",data)
-
-        seen = set()
-        for inst in data.splitlines():
-            if inst in seen: continue
-            seen.add(inst)
-            if m := match(r"(\w+) is at (-?\d+),(-?\d+)",inst):
-                loc,x,y = m.groups()
-                locations[loc] = (int(x),int(y))
-            elif m := match(r"(\w+) is ([-+]\d+),([-+]\d+) from (\w+)",inst):
-                to,x,y,fr = m.groups()
-                calc[to].append(([fr],lambda fr,px=int(x),py=int(y) : (fr[0]+px,fr[1]+py)))
-                calc[fr].append(([to],lambda to,px=-int(x),py=-int(y) : (to[0]+px,to[1]+py)))
-            elif m := match(r"(\w+) is between (\w+) and (\w+)",inst):
-                mid,out1,out2 = m.groups()
-                calc[mid].append(([out1,out2],lambda out1,out2 : ((out1[0]+out2[0])//2,(out1[1]+out2[1])//2)))
-                calc[out1].append(([mid,out2],lambda mid,out2 : (2*mid[0]-out2[0],2*mid[1]-out2[1])))
-                calc[out2].append(([mid,out1],lambda mid,out1 : (2*mid[0]-out1[0],2*mid[1]-out1[1])))
-
-        return self.get("SHOVEL",calc,locations)
-    
 if __name__ == "__main__":
 
     silver_tests = ["""A is at 10606,13707
