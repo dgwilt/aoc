@@ -1,6 +1,5 @@
 #!/usr/bin/env python3 
-from collections import defaultdict
-from itertools import combinations, product
+from itertools import product
 from sys import argv
 from aoc import AocDay
 import networkx as nx
@@ -34,7 +33,7 @@ class AocDay9(AocDay):
         grid = {(x,y):cell for x,y in product(range(len(data[0])),range(len(data))) if (cell := data[y][x]) != "#"}
         todo = set(pos for pos,cell in grid.items() if cell == ".")
         while todo:
-            done = set()
+            solved = set()
             for pos in todo:
                 x0,y0 = pos
                 can, must = [], []
@@ -55,14 +54,14 @@ class AocDay9(AocDay):
                             can.append((dx,dy))
 
                 if len(must) == 2:
-                    done.add(pos)
+                    solved.add(pos)
                     grid[pos] = rlinks[tuple(sorted(must))]
                 elif len(must) + len(can) == 2:
-                    done.add(pos)
+                    solved.add(pos)
                     grid[pos] = rlinks[tuple(sorted(must+can))]
                 
-            if not done: break
-            todo -= done
+            if not solved: break
+            todo -= solved
         return grid, todo, links, rlinks
             
     def run_silver(self,data):
@@ -88,12 +87,12 @@ class AocDay9(AocDay):
         node_id = {pos: index for index, pos in enumerate(G)}
         arcs = []
         choices = {}
-        for first, second, required in G.edges(data="required"):
+        for fr, to, required in G.edges(data="required"):
             forward = model.new_bool_var("")
             backward = ~forward if required else model.new_bool_var("")
-            arcs.append((node_id[first], node_id[second], forward))
-            arcs.append((node_id[second], node_id[first], backward))
-            choices[first, second] = (forward, backward)
+            arcs.append((node_id[fr], node_id[to], forward))
+            arcs.append((node_id[to], node_id[fr], backward))
+            choices[(fr,to)] = (forward, backward)
 
         # The circuit must visit every cell.
         model.add_circuit(arcs)
