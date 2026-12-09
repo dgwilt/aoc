@@ -14,21 +14,21 @@ class AocDay7(AocDay):
         for inst in data.splitlines():
             if m := match(r"(\w+) is at (-?\d+),(-?\d+)",inst):
                 loc,x,y = m.groups()
-                prob += xs[loc] == int(x)
-                prob += ys[loc] == int(y)
+                for vs,n in (xs,x),(ys,y):
+                    prob += vs[loc] == int(n)
 
             elif m := match(r"(\w+) is ([-+]\d+),([-+]\d+) from (\w+)",inst):
                 loc1,x,y,loc0 = m.groups()
-                prob += xs[loc1] == xs[loc0] + int(x)
-                prob += ys[loc1] == ys[loc0] + int(y)
+                for vs,n in (xs,x),(ys,y):
+                    prob += vs[loc1] == vs[loc0] + int(n)
 
             elif m := match(r"(\w+) is between (\w+) and (\w+)",inst):
                 mid,out1,out2 = m.groups()
-                prob += 2 * xs[mid] == xs[out1] + xs[out2]
-                prob += 2 * ys[mid] == ys[out1] + ys[out2]
+                for vs in xs,ys:
+                    prob += 2 * vs[mid] == vs[out1] + vs[out2]
 
         prob.solve(PULP_CBC_CMD(msg=False))
-        return f"{int(xs[item].value())},{int(ys[item].value())}"
+        return "{},{}".format(*[int(vs[item].value()) for vs in (xs,ys)])
 
     def run_silver(self,data):
         return self.find(data,"SHOVEL")
