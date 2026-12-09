@@ -41,14 +41,12 @@ class AocDay9(AocDay):
                     pos1 = (x0+dx,y0+dy)
                     if pos1 in grid:
                         other = grid[pos1]
-                        if (
-                            (other == "F" and (dy == -1 or dx == -1)) or
+                        if ((other == "F" and (dy == -1 or dx == -1)) or
                             (other == "|" and (dy == -1 or dy == 1)) or
                             (other == "J" and (dy == 1  or dx == 1)) or
                             (other == "7" and (dy == -1 or dx == 1)) or
                             (other == "L" and (dy == 1  or dx == -1)) or
-                            (other == "-" and (dx == -1 or dx == 1))
-                            ):
+                            (other == "-" and (dx == -1 or dx == 1))):
                             must.append((dx,dy))
                         elif other == ".":
                             can.append((dx,dy))
