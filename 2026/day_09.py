@@ -20,14 +20,14 @@ class AocDay9(AocDay):
         return sum((1+1000*x+y)*costs[cell] for (x,y),cell in grid.items())
 
     def deduce_traces(self,data):
-        links = {
+        tile_deltas = {
             "F":((1,0),(0,1)),
             "|":((0,1),(0,-1)),
             "-":((1,0),(-1,0)),
             "J":((0,-1),(-1,0)),
             "7":((-1,0),(0,1)),
             "L":((0,-1),(1,0))}
-        rlinks = {tuple(sorted(v)):k for k,v in links.items()}
+        get_tile = {tuple(sorted(v)):k for k,v in tile_deltas.items()}
         deltas = ((-1,0),(1,0),(0,1),(0,-1))
         data = data.splitlines()
         grid = {(x,y):cell for x,y in product(range(len(data[0])),range(len(data))) if (cell := data[y][x]) != "#"}
@@ -53,21 +53,21 @@ class AocDay9(AocDay):
 
                 if len(must) == 2:
                     solved.add(pos)
-                    grid[pos] = rlinks[tuple(sorted(must))]
+                    grid[pos] = get_tile[tuple(sorted(must))]
                 elif len(must) + len(can) == 2:
                     solved.add(pos)
-                    grid[pos] = rlinks[tuple(sorted(must+can))]
+                    grid[pos] = get_tile[tuple(sorted(must+can))]
                 
             if not solved: break
             todo -= solved
-        return grid, todo, links, rlinks
+        return grid, todo, tile_deltas, get_tile
             
     def run_silver(self,data):
         grid,_,_,_ = self.deduce_traces(data)
         return self.print_time(grid)
 
     def run_gold(self,data):
-        grid, todo, links, rlinks = self.deduce_traces(data)
+        grid, todo, tile_deltas, get_tile = self.deduce_traces(data)
 
         G = nx.Graph()
         G.add_nodes_from(grid)
@@ -77,7 +77,7 @@ class AocDay9(AocDay):
                     if other in todo:
                         G.add_edge((x,y), other, required=False)
             else:
-                for dx, dy in links[cell]:
+                for dx, dy in tile_deltas[cell]:
                     other = (x+dx, y+dy)
                     G.add_edge((x,y), other, required=True)
 
@@ -103,9 +103,9 @@ class AocDay9(AocDay):
             edge for edge, directions in choices.items()
             if any(solver.value(direction) for direction in directions)
         )
-        for x, y in todo:
-            directions = tuple(sorted((a - x, b - y) for a, b in loop[x, y]))
-            grid[(x,y)] = rlinks[directions]
+        for pos0 in todo:
+            directions = tuple(sorted((pos1[0] - pos0[0], pos1[1] - pos0[1]) for pos1 in loop[pos0]))
+            grid[pos0] = get_tile[directions]
 
         return self.print_time(grid)
 
