@@ -16,7 +16,8 @@ class AocDay9(AocDay):
             "7":7 ,
             "L":11,
             "J":13,
-            ".":0}
+            ".":0
+            }
         return sum((1+1000*x+y)*costs[cell] for (x,y),cell in grid.items())
 
     def deduce_traces(self,data):
@@ -27,7 +28,7 @@ class AocDay9(AocDay):
             "J":((0,-1),(-1,0)),
             "7":((-1,0),(0,1)),
             "L":((0,-1),(1,0))}
-        links = {tuple(sorted(v)):k for k,v in links.items()}
+        rlinks = {tuple(sorted(v)):k for k,v in links.items()}
         deltas = ((-1,0),(1,0),(0,1),(0,-1))
         data = data.splitlines()
         grid = {(x,y):cell for x,y in product(range(len(data[0])),range(len(data))) if (cell := data[y][x]) != "#"}
@@ -36,71 +37,68 @@ class AocDay9(AocDay):
             done = set()
             for pos in todo:
                 x0,y0 = pos
-                can = []
-                must = []
+                can, must = [], []
                 for dx,dy in deltas:
-                    x = x0+dx
-                    y = y0+dy
-                    if (x,y) in grid:
-                        other = grid[(x,y)]
-                        if other == "F" and (dy == -1 or dx == -1):
-                            must.append((dx,dy))
-                        elif other == "|" and (dy == -1 or dy == 1):
-                            must.append((dx,dy))
-                        elif other == "J" and (dy == 1 or dx == 1):
-                            must.append((dx,dy))
-                        elif other == "7" and (dy == -1 or dx == 1):
-                            must.append((dx,dy))
-                        elif other == "L" and (dy == 1 or dx == -1):
-                            must.append((dx,dy))
-                        elif other == "-" and (dx == -1 or dx == 1):
+                    pos1 = (x0+dx,y0+dy)
+                    if pos1 in grid:
+                        other = grid[pos1]
+                        if (
+                            (other == "F" and (dy == -1 or dx == -1)) or
+                            (other == "|" and (dy == -1 or dy == 1)) or
+                            (other == "J" and (dy == 1  or dx == 1)) or
+                            (other == "7" and (dy == -1 or dx == 1)) or
+                            (other == "L" and (dy == 1  or dx == -1)) or
+                            (other == "-" and (dx == -1 or dx == 1))
+                            ):
                             must.append((dx,dy))
                         elif other == ".":
                             can.append((dx,dy))
 
                 if len(must) == 2:
                     done.add(pos)
-                    grid[pos] = links[tuple(sorted(must))]
+                    grid[pos] = rlinks[tuple(sorted(must))]
                 elif len(must) + len(can) == 2:
                     done.add(pos)
-                    grid[pos] = links[tuple(sorted(must+can))]
+                    grid[pos] = rlinks[tuple(sorted(must+can))]
                 
             if not done: break
             todo -= done
-        return grid
+        return grid, todo, links, rlinks
             
     def run_silver(self,data):
-        grid = self.deduce_traces(data)
+        grid,_,_,_ = self.deduce_traces(data)
         return self.print_time(grid)
-    
-    def solve(self, grid, links, rlinks, todo):
-        graph = nx.Graph()
-        graph.add_nodes_from(grid)
+
+    def run_gold(self,data):
+        grid, todo, links, rlinks = self.deduce_traces(data)
+
+        G = nx.Graph()
+        G.add_nodes_from(grid)
         for (x,y), cell in grid.items():
             if (x,y) in todo:
                 for other in ((x+1, y), (x, y+1)):
                     if other in todo:
-                        graph.add_edge((x,y), other, required=False)
+                        G.add_edge((x,y), other, required=False)
             else:
                 for dx, dy in links[cell]:
                     other = (x+dx, y+dy)
-                    graph.add_edge((x,y), other, required=True)
+                    G.add_edge((x,y), other, required=True)
 
         model = cp_model.CpModel()
-        node_id = {pos: index for index, pos in enumerate(graph)}
+        node_id = {pos: index for index, pos in enumerate(G)}
         arcs = []
         choices = {}
-        for first, second, required in graph.edges(data="required"):
+        for first, second, required in G.edges(data="required"):
             forward = model.new_bool_var("")
             backward = ~forward if required else model.new_bool_var("")
             arcs.append((node_id[first], node_id[second], forward))
             arcs.append((node_id[second], node_id[first], backward))
             choices[first, second] = (forward, backward)
 
-        # Without self-loops, the circuit must visit every cell.
+        # The circuit must visit every cell.
         model.add_circuit(arcs)
         solver = cp_model.CpSolver()
-        solver.parameters.num_search_workers = 4
+        solver.parameters.num_search_workers = 8
         solver.solve(model)
 
         loop = nx.Graph()
@@ -110,22 +108,8 @@ class AocDay9(AocDay):
         )
         for x, y in todo:
             directions = tuple(sorted((a - x, b - y) for a, b in loop[x, y]))
-            grid[x, y] = rlinks[directions]
-        return grid
+            grid[(x,y)] = rlinks[directions]
 
-    def run_gold(self,data):
-        grid = self.deduce_traces(data)
-        links = {
-            "F":((1,0),(0,1)),
-            "|":((0,1),(0,-1)),
-            "-":((1,0),(-1,0)),
-            "J":((0,-1),(-1,0)),
-            "7":((-1,0),(0,1)),
-            "L":((0,-1),(1,0))
-            }
-        rlinks = {tuple(sorted(v)):k for k,v in links.items()}
-        todo = set(pos for pos,cell in grid.items() if cell == ".")
-        grid = self.solve(grid,links,rlinks,todo)
         return self.print_time(grid)
 
 def main(day_class=AocDay9):
