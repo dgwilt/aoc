@@ -1,7 +1,7 @@
 #!/usr/bin/env python3 
-from itertools import product
+from collections import defaultdict
+from itertools import combinations, product
 from sys import argv
-from itertools import combinations
 from aoc import AocDay
 
 class AocDay9(AocDay):
@@ -89,50 +89,147 @@ class AocDay9(AocDay):
                     return False
         return len(visited) == len(grid)
 
-    def solve(self,grid, links, rlinks, todo):
-        if not todo:
-            if self.one_loop(grid, links):
-                return grid
+    def connected_components(self, neighbours):
+        remaining = set(neighbours)
+        while remaining:
+            pending = [remaining.pop()]
+            component = set(pending)
+            while pending:
+                for neighbour in neighbours[pending.pop()]:
+                    if neighbour in remaining:
+                        remaining.remove(neighbour)
+                        component.add(neighbour)
+                        pending.append(neighbour)
+            yield component
+
+    def component_layouts(self, component, optional, fixed):
+        remaining = component.copy()
+        needed = {pos: 2 - len(fixed[pos]) for pos in component}
+        placements = []
+
+        def search():
+            if not remaining:
+                yield tuple(placements)
+                return
+
+            fewest = 5
+            for pos in remaining:
+                available = [other for other in optional[pos] if other in remaining]
+                count = needed[pos]
+                if not 0 <= count <= len(available):
+                    return
+                if count == 0 or count == len(available):
+                    best_pos, best_available = pos, available
+                    break
+                if len(available) < fewest:
+                    best_pos, best_available = pos, available
+                    fewest = len(available)
+
+            remaining.remove(best_pos)
+            for chosen in combinations(best_available, needed[best_pos]):
+                checkpoint = len(placements)
+                for other in chosen:
+                    needed[other] -= 1
+                    placements.append(tuple(sorted((best_pos, other))))
+                yield from search()
+                for other in chosen:
+                    needed[other] += 1
+                del placements[checkpoint:]
+            remaining.add(best_pos)
+
+        return list(search())
+
+    def choose_layouts(self, allowed, loop_crossings):
+        best = None
+        for crossing in loop_crossings:
+            possible = {}
+            for group, layouts in crossing.items():
+                overlap = allowed[group] & layouts
+                if overlap == allowed[group]:
+                    break
+                if overlap:
+                    possible[group] = overlap
             else:
-                return None
-        else:
-            pos = next(iter(todo))
-            deltas = ((-1,0),(1,0),(0,1),(0,-1))
+                if not possible:
+                    return None
+                if best is None or len(possible) < len(best):
+                    best = possible
 
-            x0,y0 = pos
-            can = []
-            must = []
-            for dx,dy in deltas:
-                pos1 = (x0+dx,y0+dy)
-                if pos1 in grid:
-                    other = grid[pos1]
-                    if other == "F" and (dy == -1 or dx == -1):
-                        must.append((dx,dy))
-                    elif other == "|" and (dy == -1 or dy == 1):
-                        must.append((dx,dy))
-                    elif other == "J" and (dy == 1 or dx == 1):
-                        must.append((dx,dy))
-                    elif other == "7" and (dy == -1 or dx == 1):
-                        must.append((dx,dy))
-                    elif other == "L" and (dy == 1 or dx == -1):
-                        must.append((dx,dy))
-                    elif other == "-" and (dx == -1 or dx == 1):
-                        must.append((dx,dy))
-                    elif other == ".":
-                        can.append((dx,dy))
+        if best is None:
+            return [next(iter(layouts)) for layouts in allowed]
 
-            if len(must) > 2 or len(must) + len(can) < 2:
-                return None
+        remaining = allowed.copy()
+        for group, layouts in best.items():
+            trial = remaining.copy()
+            trial[group] = layouts
+            chosen = self.choose_layouts(trial, loop_crossings)
+            if chosen is not None:
+                return chosen
+            remaining[group] = remaining[group] - layouts
+        return None
 
-            remaining = todo - {pos}
-            for extra in combinations(can, 2 - len(must)):
-                directions = tuple(sorted((*must, *extra)))
-                grid[pos] = rlinks[directions]
-                result = self.solve(grid, links, rlinks, remaining)
-                if result is not None:
-                    return result
-                grid[pos] = "."
+    def solve(self, grid, links, rlinks, todo):
+        fixed = {pos: set() for pos in grid}
+        for (x, y), cell in grid.items():
+            if (x, y) in todo:
+                continue
+            for dx, dy in links[cell]:
+                other = (x + dx, y + dy)
+                if other not in grid:
+                    return None
+                if other not in todo and (-dx, -dy) not in links[grid[other]]:
+                    return None
+                fixed[x, y].add(other)
+                fixed[other].add((x, y))
+
+        deltas = ((-1, 0), (1, 0), (0, 1), (0, -1))
+        optional = {
+            (x, y): [(x + dx, y + dy) for dx, dy in deltas if (x + dx, y + dy) in todo]
+            for x, y in todo
+        }
+        # Fixed pipes make the choices within each undecided group independent.
+        layouts = [
+            self.component_layouts(group, optional, fixed)
+            for group in self.connected_components(optional)
+        ]
+        if not grid or any(not group_layouts for group_layouts in layouts):
             return None
+
+        edge_layouts = defaultdict(lambda: defaultdict(set))
+        for group, group_layouts in enumerate(layouts):
+            for index, edges in enumerate(group_layouts):
+                for edge in edges:
+                    edge_layouts[edge][group].add(index)
+        allowed = [set(range(len(group_layouts))) for group_layouts in layouts]
+
+        loop_crossings = []
+        while True:
+            chosen = self.choose_layouts(allowed, loop_crossings)
+            if chosen is None:
+                return None
+
+            neighbours = {pos: edges.copy() for pos, edges in fixed.items()}
+            for group, index in enumerate(chosen):
+                for first, second in layouts[group][index]:
+                    neighbours[first].add(second)
+                    neighbours[second].add(first)
+            loops = list(self.connected_components(neighbours))
+            if len(loops) == 1:
+                for x, y in todo:
+                    directions = tuple(sorted((a - x, b - y) for a, b in neighbours[x, y]))
+                    grid[x, y] = rlinks[directions]
+                return grid
+
+            # Every proper loop needs an edge to a cell outside it in the final layout.
+            loop_ids = {pos: index for index, loop in enumerate(loops) for pos in loop}
+            crossings = [defaultdict(set) for loop in loops]
+            for (first, second), groups in edge_layouts.items():
+                first_loop, second_loop = loop_ids[first], loop_ids[second]
+                if first_loop != second_loop:
+                    for group, indices in groups.items():
+                        crossings[first_loop][group].update(indices)
+                        crossings[second_loop][group].update(indices)
+            loop_crossings.extend(crossings)
 
 
     def run_gold(self,data):
@@ -148,18 +245,6 @@ class AocDay9(AocDay):
         rlinks = {tuple(sorted(v)):k for k,v in links.items()}
         todo = set(pos for pos,cell in grid.items() if cell == ".")
         grid = self.solve(grid,links,rlinks,todo)
-        if grid == None:
-            return "No solution"
-        # d = data.splitlines()
-        # for y in range(len(d)):
-        #     for x in range(len(d[0])):
-        #         if (x,y) in grid:
-        #             print(grid[(x,y)],end="")
-        #         else:
-        #             print("#",end="")
-        #     print()
-        # print()
-
         return self.print_time(grid)
 
 if __name__ == "__main__":
