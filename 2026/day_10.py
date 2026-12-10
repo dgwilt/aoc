@@ -1,6 +1,6 @@
 #!/usr/bin/env python3 
 from itertools import product
-from collections import defaultdict
+from collections import defaultdict, deque
 from sys import argv
 from aoc import AocDay
 from math import prod, inf
@@ -39,9 +39,48 @@ class AocDay10(AocDay):
                     mininst = inst
             result.append(mininst)
         return prod(result)
-        
+    
+    def broadcast(self,G,state,dx,dy):
+        next_state = []
+        for x, y in state:
+            destination = (x + dx, y + dy)
+            next_state.append(destination if G.has_edge((x, y), destination) else (x, y))
+        return tuple(sorted(next_state))
+
     def run_gold(self,data):
-        pass
+        mazes = data.split("\n\n")
+        result = []
+        for maze in mazes:
+            grid = maze.splitlines()
+            G = nx.Graph()
+            robots,shelters = [], []
+            for y in range(len(grid)):
+                for x in range(len(grid[0])):
+                    if (cell := grid[y][x]) in ".S@":
+                        G.add_node((x,y))
+                        if cell == "@": robots.append((x,y))
+                        elif cell == "S": shelters.append((x,y))
+                        for dx,dy in self.deltas4:
+                            if grid[y+dy][x+dx] in ".S@":
+                                G.add_edge((x,y),(x+dx,y+dy),dir=(dx,dy))
+
+            shelters = tuple(sorted(shelters))
+            todo = deque([(tuple(robots),0)])
+            visited = set()
+            while todo:
+                state,insts = todo.popleft()
+                if state in visited: continue
+                visited.add(state)
+                if state == shelters:
+                    print(insts)
+                    result.append(insts)
+                    break
+                for dx,dy in self.deltas4:
+                    # Need to check that the robots are heading towards their own shelter and not crossing paths with other robots
+                    nxt = self.broadcast(G,state,dx,dy)
+                    todo.append((nxt,insts+1))
+
+        return prod(result)
 
 if __name__ == "__main__":
 
