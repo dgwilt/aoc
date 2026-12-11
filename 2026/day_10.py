@@ -1,10 +1,22 @@
 #!/usr/bin/env python3 
 from itertools import product
-from collections import defaultdict, deque
+from collections import defaultdict
 from sys import argv
 from aoc import AocDay
-from math import prod, inf
+from dataclasses import dataclass
+from heapq import heappop, heappush
+from math import inf, prod
 import networkx as nx
+
+Cell = tuple[int, int]
+Direction = tuple[int, int]
+
+@dataclass
+class Room:
+    start: Cell
+    shelter: Cell
+    moves: dict[Cell, dict[Direction, Cell]]
+    distances: dict[Cell, int]
 
 class AocDay10(AocDay):
 
@@ -39,48 +51,63 @@ class AocDay10(AocDay):
                     mininst = inst
             result.append(mininst)
         return prod(result)
-    
-    def broadcast(self,G,state,dx,dy):
-        next_state = []
-        for x, y in state:
-            destination = (x + dx, y + dy)
-            next_state.append(destination if G.has_edge((x, y), destination) else (x, y))
-        return tuple(sorted(next_state))
+
+    def build_rooms(self,maze):
+        cells = {(x, y):cell for y, row in enumerate(maze.splitlines()) for x, cell in enumerate(row) if cell in ".S@"}
+        graph = nx.Graph()
+        graph.add_nodes_from(cells)
+        graph.add_edges_from(
+            ((x, y), neighbor)
+            for x, y in cells for neighbor in ((x + 1, y), (x, y + 1)) if neighbor in cells)
+
+        rooms = []
+        for component in nx.connected_components(graph):
+            robot = next(iter(cell for cell in component if cells[cell] == "@"))
+            shelter = next(iter(cell for cell in component if cells[cell] == "S"))
+
+            moves = {}
+            for cell in component:
+                x, y = cell
+                cell_moves = {}
+                for direction in self.deltas4:
+                    dx, dy = direction
+                    neighbor = (x + dx, y + dy)
+                    cell_moves[direction] = neighbor if neighbor in component else cell
+                moves[cell] = cell_moves
+
+            distances = nx.single_source_shortest_path_length(graph, shelter)
+            rooms.append(Room(robot, shelter, moves, distances))
+        return rooms
+
+    def furthest_dist(self,state,rooms):
+        # Furthest any robot is from their shelter
+        return max((room.distances[pos] for room, pos in zip(rooms, state)))
+        
+    def solve_maze(self,maze):
+        rooms = self.build_rooms(maze)
+        start = tuple(room.start for room in rooms)
+        shelters = tuple(room.shelter for room in rooms)
+
+        dist = self.furthest_dist(start,rooms)
+        # Break ties in estimated total cost by favouring states closer to the goal.
+        pri_queue = [(dist, dist, start)]
+        best_steps = {start: 0}
+        while pri_queue:
+            furthest, remaining, robots = heappop(pri_queue)
+            steps = furthest - remaining
+            if steps != best_steps[robots]: continue
+            if robots == shelters: return steps
+
+            next_steps = steps + 1
+            for direction in self.deltas4:
+                nxt = tuple(room.moves[position][direction] for room, position in zip(rooms, robots))
+                if next_steps < best_steps.get(nxt, inf):
+                    next_dist = self.furthest_dist(nxt,rooms)
+                    best_steps[nxt] = next_steps
+                    heappush(pri_queue, (next_steps + next_dist, next_dist, nxt))
 
     def run_gold(self,data):
-        mazes = data.split("\n\n")
-        result = []
-        for maze in mazes:
-            grid = maze.splitlines()
-            G = nx.Graph()
-            robots,shelters = [], []
-            for y in range(len(grid)):
-                for x in range(len(grid[0])):
-                    if (cell := grid[y][x]) in ".S@":
-                        G.add_node((x,y))
-                        if cell == "@": robots.append((x,y))
-                        elif cell == "S": shelters.append((x,y))
-                        for dx,dy in self.deltas4:
-                            if grid[y+dy][x+dx] in ".S@":
-                                G.add_edge((x,y),(x+dx,y+dy),dir=(dx,dy))
-
-            shelters = tuple(sorted(shelters))
-            todo = deque([(tuple(robots),0)])
-            visited = set()
-            while todo:
-                state,insts = todo.popleft()
-                if state in visited: continue
-                visited.add(state)
-                if state == shelters:
-                    print(insts)
-                    result.append(insts)
-                    break
-                for dx,dy in self.deltas4:
-                    # Need to check that the robots are heading towards their own shelter and not crossing paths with other robots
-                    nxt = self.broadcast(G,state,dx,dy)
-                    todo.append((nxt,insts+1))
-
-        return prod(result)
+        return prod(self.solve_maze(maze) for maze in data.split("\n\n"))
 
 if __name__ == "__main__":
 
