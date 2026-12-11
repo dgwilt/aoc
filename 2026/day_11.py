@@ -1,37 +1,77 @@
 #!/usr/bin/env python3 
 from sys import argv
 from aoc import AocDay
-from re import search
 
 class AocDay11(AocDay):
 
-    def run_silver(self,data):
-        prog = []
-        for inst in data.splitlines():
-            if (m := search(r"acc = acc \+ (-?\d+)",inst)):
-                if (n := search(r"if acc < (-?\d+)",inst)):
-                    i = lambda acc,a=int(m.group(1)),b=int(n.group(1)) : (acc + a) if acc < b else acc
-                elif (n := search(r"if acc > (-?\d+)",inst)):
-                    i = lambda acc,a=int(m.group(1)),b=int(n.group(1)) : (acc + a) if acc > b else acc
-                else:
-                    i = lambda acc,a=int(m.group(1)) : acc + a
-            elif (m := search(r"acc = (-?\d+) - acc",inst)):
-                if (n := search(r"if acc < (-?\d+)",inst)):
-                    i = lambda acc,a=int(m.group(1)),b=int(n.group(1)) : (a - acc) if acc < b else acc
-                elif (n := search(r"if acc > (-?\d+)",inst)):
-                    i = lambda acc,a=int(m.group(1)),b=int(n.group(1)) : (a - acc) if acc > b else acc
-                else:
-                    i = lambda acc,a=int(m.group(1)) : a - acc
-            prog.append(i)
-
+    def run_silver(self, data):
         acc = 2026
-        for inst in prog:
-            acc = inst(acc)
+        for line in data.splitlines():
+            inst = line.split()
+            is_addition = inst[2] == "acc"
+            a = int(inst[4] if is_addition else inst[2])
+
+            if len(inst) != 5:
+                b = int(inst[-1])
+                condition_met = acc < b if inst[7] == "<" else acc > b
+                if not condition_met:
+                    continue
+
+            acc = acc + a if is_addition else a - acc
+
         return acc
         
-    def run_gold(self,data):
-        pass
+    def merge_ranges(self,ranges):
+        ranges.sort()
+        merged = [ranges[0]]
+        for lo, hi in ranges[1:]:
+            prev_lo, prev_hi = merged[-1]
+            if lo <= prev_hi + 1:
+                merged[-1] = (prev_lo, max(prev_hi, hi))
+            else:
+                merged.append((lo, hi))
+        return merged
 
+    def run_gold(self, data):
+        # Keep targets as sorted, disjoint inclusive ranges.
+        targets = [(2026, 2026)]
+        for line in reversed(data.splitlines()):
+            inst = line.split()
+            is_addition = inst[2] == "acc"
+            a = int(inst[4] if is_addition else inst[2])
+
+            if len(inst) == 5:
+                if is_addition:
+                    targets = [(lo - a, hi - a) for lo, hi in targets]
+                else:
+                    targets = [(a - hi, a - lo) for lo, hi in targets]
+            else:
+                b = int(inst[-1])
+                lt = inst[7] == "<"
+                nxt = []
+                for lo, hi in targets:
+                    if is_addition:
+                        src_lo, src_hi = lo - a, hi - a
+                    else:
+                        src_lo, src_hi = a - hi, a - lo
+
+                    # Clip the inverse and unchanged ranges to their input conditions.
+                    if lt:
+                        src_hi = min(src_hi, b - 1)
+                        lo = max(lo, b)
+                    else:
+                        src_lo = max(src_lo, b + 1)
+                        hi = min(hi, b)
+
+                    if src_lo <= src_hi:
+                        nxt.append((src_lo, src_hi))
+                    if lo <= hi:
+                        nxt.append((lo, hi))
+
+                targets = self.merge_ranges(nxt)
+
+        return sum(hi - lo + 1 for lo, hi in targets)
+    
 if __name__ == "__main__":
 
     silver_tests = ["""acc = acc + 48 if acc < 460
