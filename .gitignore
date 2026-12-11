@@ -12,3 +12,4 @@
 .gitignore
 2026/__pycache__/aoc.cpython-312.pyc
 2026/.vscode/settings.json
+2026/day_10_astar.py
