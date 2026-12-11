@@ -1,6 +1,4 @@
 #!/usr/bin/env python3 
-from itertools import product
-from collections import defaultdict
 from sys import argv
 from aoc import AocDay
 from dataclasses import dataclass
@@ -20,46 +18,25 @@ class Room:
 
 class AocDay10(AocDay):
 
-    def run_silver(self,data):
-        mazes = data.split("\n\n")
-        result = []
-        for maze in mazes:
-            grid = maze.splitlines()
-            G = nx.Graph()
-            robots,shelters = [], []
-            for y in range(len(grid)):
-                for x in range(len(grid[0])):
-                    if (cell := grid[y][x]) in ".S@":
-                        G.add_node((x,y))
-                        if cell == "@": robots.append((x,y))
-                        elif cell == "S": shelters.append((x,y))
-                        for dx,dy in self.deltas4:
-                            if grid[y+dy][x+dx] in ".S@":
-                                G.add_edge((x,y),(x+dx,y+dy))
-
-            reachable = defaultdict(set)
-            for r,s in product(robots,shelters):
-                if nx.has_path(G,r,s):
-                    reachable[r].add(s)
-
-            mininst = inf
-            for chosen_shelters in product(*(reachable[r] for r in robots)):
-                if len(set(chosen_shelters)) != len(chosen_shelters):
-                    continue
-                inst = sum(nx.shortest_path_length(G, r, s) for r, s in zip(robots, chosen_shelters))
-                if inst < mininst:
-                    mininst = inst
-            result.append(mininst)
-        return prod(result)
-
-    def build_rooms(self,maze):
-        cells = {(x, y):cell for y, row in enumerate(maze.splitlines()) for x, cell in enumerate(row) if cell in ".S@"}
+    def build_maze_graph(self,maze):
+        cells = {
+            (x, y): cell
+            for y, row in enumerate(maze.splitlines())
+            for x, cell in enumerate(row)
+            if cell in ".S@"
+        }
         graph = nx.Graph()
         graph.add_nodes_from(cells)
         graph.add_edges_from(
             ((x, y), neighbor)
-            for x, y in cells for neighbor in ((x + 1, y), (x, y + 1)) if neighbor in cells)
+            for x, y in cells
+            for neighbor in ((x + 1, y), (x, y + 1))
+            if neighbor in cells
+        )
+        return cells, graph
 
+    def build_rooms(self,maze):
+        cells, graph = self.build_maze_graph(maze)
         rooms = []
         for component in nx.connected_components(graph):
             robot = next(iter(cell for cell in component if cells[cell] == "@"))
@@ -79,11 +56,14 @@ class AocDay10(AocDay):
             rooms.append(Room(robot, shelter, moves, distances))
         return rooms
 
+    def run_silver(self,data):
+        return prod(sum(room.distances[room.start] for room in self.build_rooms(maze)) for maze in data.split("\n\n"))
+
     def furthest_dist(self,state,rooms):
         # Furthest any robot is from their shelter
         return max((room.distances[pos] for room, pos in zip(rooms, state)))
         
-    def solve_maze(self,maze):
+    def broadcast(self,maze):
         rooms = self.build_rooms(maze)
         start = tuple(room.start for room in rooms)
         shelters = tuple(room.shelter for room in rooms)
@@ -107,7 +87,7 @@ class AocDay10(AocDay):
                     heappush(pri_queue, (next_steps + next_dist, next_dist, nxt))
 
     def run_gold(self,data):
-        return prod(self.solve_maze(maze) for maze in data.split("\n\n"))
+        return prod(self.broadcast(maze) for maze in data.split("\n\n"))
 
 if __name__ == "__main__":
 
