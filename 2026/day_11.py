@@ -13,8 +13,7 @@ class AocDay11(AocDay):
 
             if len(inst) != 5:
                 b = int(inst[-1])
-                condition_met = acc < b if inst[7] == "<" else acc > b
-                if not condition_met:
+                if not (acc < b if inst[7] == "<" else acc > b):
                     continue
 
             acc = acc + a if is_addition else a - acc
