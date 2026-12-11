@@ -25,16 +25,15 @@ class AocDay11(AocDay):
         ranges.sort()
         merged = [ranges[0]]
         for lo, hi in ranges[1:]:
-            prev_lo, prev_hi = merged[-1]
-            if lo <= prev_hi + 1:
-                merged[-1] = (prev_lo, max(prev_hi, hi))
+            if lo <= (prev_hi := merged[-1][1]) + 1 and hi > prev_hi:
+                merged[-1][1] = hi # Extend the existing range
             else:
-                merged.append((lo, hi))
+                merged.append([lo, hi]) # New disjoint range
         return merged
 
     def run_gold(self, data):
         # Keep targets as sorted, disjoint inclusive ranges.
-        targets = [(2026, 2026)]
+        targets = [[2026, 2026]]
         for line in reversed(data.splitlines()):
             inst = line.split()
             is_addition = inst[2] == "acc"
@@ -42,9 +41,9 @@ class AocDay11(AocDay):
 
             if len(inst) == 5:
                 if is_addition:
-                    targets = [(lo - a, hi - a) for lo, hi in targets]
+                    targets = [[lo - a, hi - a] for lo, hi in targets]
                 else:
-                    targets = [(a - hi, a - lo) for lo, hi in targets]
+                    targets = [[a - hi, a - lo] for lo, hi in targets]
             else:
                 b = int(inst[-1])
                 lt = inst[7] == "<"
@@ -64,9 +63,9 @@ class AocDay11(AocDay):
                         hi = min(hi, b)
 
                     if src_lo <= src_hi:
-                        nxt.append((src_lo, src_hi))
+                        nxt.append([src_lo, src_hi])
                     if lo <= hi:
-                        nxt.append((lo, hi))
+                        nxt.append([lo, hi])
 
                 targets = self.merge_ranges(nxt)
 
