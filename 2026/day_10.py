@@ -25,15 +25,15 @@ class AocDay10(AocDay):
             for x, cell in enumerate(row)
             if cell in ".S@"
         }
-        graph = nx.Graph()
-        graph.add_nodes_from(cells)
-        graph.add_edges_from(
-            ((x, y), neighbor)
-            for x, y in cells
-            for neighbor in ((x + 1, y), (x, y + 1))
-            if neighbor in cells
+        G = nx.Graph()
+        G.add_nodes_from(cells)
+        G.add_edges_from(
+            ((x,y), other)
+            for x,y in cells
+            for other in ((x+1,y),(x,y+1))
+            if other in cells
         )
-        return cells, graph
+        return cells, G
 
     def build_rooms(self,maze):
         cells, graph = self.build_maze_graph(maze)
