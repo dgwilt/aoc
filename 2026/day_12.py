@@ -1,33 +1,30 @@
 #!/usr/bin/env python3 
 from itertools import combinations, product
-from collections import defaultdict
 from sys import argv
 from aoc import AocDay
-from math import prod
 from dataclasses import dataclass
 import networkx as nx
 
 Cell = tuple[int, int]
 Map = dict[Cell, str]
-Paths = dict[tuple[str,str], int]
+Paths = dict[str,dict[str,int]]
 
 @dataclass
 class Room:
-    mundane: Paths
+    paths: Paths
     recursive: Map
 
 class AocDay12(AocDay):
 
     def build_rooms(self,data):
         rooms = {}
+        blockers = set()
         for room in data.split("\n\n\n"):
-            name,recursive,mundane = room.split("\n\n")
-            recursive = recursive.splitlines()
+            name,_,mundane = room.split("\n\n")
             mundane = mundane.splitlines()
-            dim = len(recursive)
+            dim = len(mundane)
             mid = dim//2
             name = name[-3]
-            recursive = {(x,y):cell for y,row in enumerate(recursive) for x,cell in enumerate(row) if cell == "."}
             mundane = {(x,y):cell for y,row in enumerate(mundane) for x,cell in enumerate(row) if cell == "."}
             G = nx.Graph()
             G.add_nodes_from(mundane)
@@ -45,17 +42,60 @@ class AocDay12(AocDay):
                     plen = nx.shortest_path_length(G,(x0,y0),(x1,y1))
                 except nx.NetworkXNoPath:
                     continue
-                paths[(edge0,edge1)] = plen
+                if edge0 not in paths: paths[edge0] = {}
+                paths[edge0][edge1] = plen
 
-            rooms[name] = Room(paths,recursive)
-        return rooms,dim,W,E,N,S
+            if not paths:
+                blockers.add(name)
+            else:
+                rooms[name] = Room(paths,{})
+
+        for room in data.split("\n\n\n"):
+            name,recursive,_ = room.split("\n\n")
+            name = name[-3]
+            if name in blockers: continue
+            recursive = {(x,y):cell for y,row in enumerate(recursive.splitlines()) for x,cell in enumerate(row) if cell not in blockers}
+            rooms[name].recursive = recursive
+                
+        doors = {side: (x, y, side) for side, x, y in (W, E, N, S)}
+        return rooms, doors
+
+    def expand(self, layout, costs, doors):
+        G = nx.Graph()
+        G.add_nodes_from(doors.values())
+        for (x, y), name in layout.items():
+            # Crossing a child room costs its shortest distance at the previous level.
+            for fr, tos in costs[name].items():
+                for to, dist in tos.items():
+                    G.add_edge((x, y, fr), (x, y, to), weight=dist)
+
+            # Crossing a shared wall takes one step. Edges work in both directions.
+            if (x + 1, y) in layout:
+                G.add_edge((x, y, "E"), (x + 1, y, "W"), weight=1)
+            if (x, y + 1) in layout:
+                G.add_edge((x, y, "S"), (x, y + 1, "N"), weight=1)
+
+        paths = {}
+        for fr, to in combinations(doors, 2):
+            try:
+                dist = nx.dijkstra_path_length(G, doors[fr], doors[to])
+            except nx.NetworkXNoPath:
+                continue
+            if fr not in paths: paths[fr] = {}
+            paths[fr][to] = dist
+        return paths
 
     def run_silver(self,data):
-        rooms,dim,W,E,N,S = self.build_rooms(data)
-
+        DEPTH = 8
+        rooms, doors = self.build_rooms(data)
+        costs = {name: room.paths for name, room in rooms.items()}
+        # The initial recursive deployment of T adds one level before the eight expansions.
+        for _ in range(1 + DEPTH):
+            costs = {name: self.expand(room.recursive, costs, doors) for name, room in rooms.items()}
+        return costs["T"]["W"]["E"]
         
     def run_gold(self,data):
-        pass
+        return("Done")
 
 if __name__ == "__main__":
 
