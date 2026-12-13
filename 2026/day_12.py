@@ -12,7 +12,7 @@ Paths = dict[str,dict[str,int]]
 @dataclass
 class Room:
     paths: Paths
-    recursive: Map
+    layout: Map
 
 class AocDay12(AocDay):
 
@@ -25,7 +25,7 @@ class AocDay12(AocDay):
             dim = len(mundane)
             mid = dim//2
             name = name[-3]
-            mundane = {(x,y):cell for y,row in enumerate(mundane) for x,cell in enumerate(row) if cell == "."}
+            mundane = set((x,y) for y,row in enumerate(mundane) for x,cell in enumerate(row) if cell == ".")
             G = nx.Graph()
             G.add_nodes_from(mundane)
             G.add_edges_from(
@@ -36,7 +36,7 @@ class AocDay12(AocDay):
             )
             W,E,N,S = ("W",0,mid),("E",dim-1,mid),("N",mid,0),("S",mid,dim-1)
             paths = {}
-            for (edge0,x0,y0),(edge1,x1,y1) in product([W,N,S],[S,E,N]):
+            for (edge0,x0,y0),(edge1,x1,y1) in combinations((W,E,N,S), 2):
                 if edge0 == edge1: continue
                 try:
                     plen = nx.shortest_path_length(G,(x0,y0),(x1,y1))
@@ -51,11 +51,10 @@ class AocDay12(AocDay):
                 rooms[name] = Room(paths,{})
 
         for room in data.split("\n\n\n"):
-            name,recursive,_ = room.split("\n\n")
+            name,layout,_ = room.split("\n\n")
             name = name[-3]
             if name in blockers: continue
-            recursive = {(x,y):cell for y,row in enumerate(recursive.splitlines()) for x,cell in enumerate(row) if cell not in blockers}
-            rooms[name].recursive = recursive
+            rooms[name].layout = {(x,y):cell for y,row in enumerate(layout.splitlines()) for x,cell in enumerate(row) if cell not in blockers}
                 
         doors = {side: (x, y, side) for side, x, y in (W, E, N, S)}
         return rooms, doors
@@ -86,13 +85,13 @@ class AocDay12(AocDay):
         return paths
 
     def run_silver(self,data):
-        DEPTH = 8
+        DEPTH, TOPROOM = 8, "T"
         rooms, doors = self.build_rooms(data)
         costs = {name: room.paths for name, room in rooms.items()}
         # The initial recursive deployment of T adds one level before the eight expansions.
         for _ in range(1 + DEPTH):
-            costs = {name: self.expand(room.recursive, costs, doors) for name, room in rooms.items()}
-        return costs["T"]["W"]["E"]
+            costs = {name: self.expand(room.layout, costs, doors) for name, room in rooms.items()}
+        return costs[TOPROOM]["W"]["E"]
         
     def run_gold(self,data):
         return("Done")
