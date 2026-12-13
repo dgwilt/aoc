@@ -1,18 +1,18 @@
 #!/usr/bin/env python3 
-from itertools import combinations, product
+from itertools import combinations
 from sys import argv
 from aoc import AocDay
 from dataclasses import dataclass
 import networkx as nx
 
 Cell = tuple[int, int]
-Map = dict[Cell, str]
-Paths = dict[str,dict[str,int]]
+Layout = dict[Cell, str]
+Costs = dict[str,dict[str,int]]
 
 @dataclass
 class Room:
-    paths: Paths
-    layout: Map
+    mundane_costs: Costs
+    layout: Layout
 
 class AocDay12(AocDay):
 
@@ -35,20 +35,20 @@ class AocDay12(AocDay):
                 if other in mundane
             )
             W,E,N,S = ("W",0,mid),("E",dim-1,mid),("N",mid,0),("S",mid,dim-1)
-            paths = {}
+            mundane_costs = {}
             for (edge0,x0,y0),(edge1,x1,y1) in combinations((W,E,N,S), 2):
                 if edge0 == edge1: continue
                 try:
                     plen = nx.shortest_path_length(G,(x0,y0),(x1,y1))
                 except nx.NetworkXNoPath:
                     continue
-                if edge0 not in paths: paths[edge0] = {}
-                paths[edge0][edge1] = plen
+                if edge0 not in mundane_costs: mundane_costs[edge0] = {}
+                mundane_costs[edge0][edge1] = plen
 
-            if not paths:
+            if not mundane_costs:
                 blockers.add(name)
             else:
-                rooms[name] = Room(paths,{})
+                rooms[name] = Room(mundane_costs,{})
 
         for room in data.split("\n\n\n"):
             name,layout,_ = room.split("\n\n")
@@ -74,26 +74,26 @@ class AocDay12(AocDay):
             if (x, y + 1) in layout:
                 G.add_edge((x, y, "S"), (x, y + 1, "N"), weight=1)
 
-        paths = {}
+        nxt_costs = {}
         for fr, to in combinations(doors, 2):
             try:
                 dist = nx.dijkstra_path_length(G, doors[fr], doors[to])
             except nx.NetworkXNoPath:
                 continue
-            if fr not in paths: paths[fr] = {}
-            paths[fr][to] = dist
-        return paths
+            if fr not in nxt_costs: nxt_costs[fr] = {}
+            nxt_costs[fr][to] = dist
+        return nxt_costs
 
     def run_silver(self,data):
         DEPTH, TOPROOM = 8, "T"
         rooms, doors = self.build_rooms(data)
-        costs = {name: room.paths for name, room in rooms.items()}
+        costs = {name: room.mundane_costs for name, room in rooms.items()}
         # The initial recursive deployment of T adds one level before the eight expansions.
         for _ in range(1 + DEPTH):
             costs = {name: self.expand(room.layout, costs, doors) for name, room in rooms.items()}
         return costs[TOPROOM]["W"]["E"]
         
-    def run_gold(self,data):
+    def run_gold(self,_):
         return("Done")
 
 if __name__ == "__main__":
