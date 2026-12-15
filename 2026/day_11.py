@@ -4,19 +4,23 @@ from aoc import AocDay
 
 class AocDay11(AocDay):
 
+    def parse_inst(self,line):
+        inst = line.split()
+        is_addition = inst[2] == "acc"
+        a = int(inst[4] if is_addition else inst[2])
+        cond,b,lt = False,None,None
+        if len(inst) != 5:
+            cond = True
+            b = int(inst[-1])
+            lt = inst[7] == "<"
+        return a, is_addition, cond, b, lt
+
     def run_silver(self, data):
         acc = 2026
         for line in data.splitlines():
-            inst = line.split()
-            is_addition = inst[2] == "acc"
-            a = int(inst[4] if is_addition else inst[2])
-
-            if len(inst) != 5:
-                b = int(inst[-1])
-                if not (acc < b if inst[7] == "<" else acc > b):
-                    continue
-
-            acc = acc + a if is_addition else a - acc
+            a, is_addition, cond, b, lt = self.parse_inst(line)
+            if not cond or (acc < b if lt else acc > b):
+                acc = acc + a if is_addition else a - acc
 
         return acc
         
@@ -34,18 +38,14 @@ class AocDay11(AocDay):
         # Keep targets as sorted, disjoint inclusive ranges.
         targets = [[2026, 2026]]
         for line in reversed(data.splitlines()):
-            inst = line.split()
-            is_addition = inst[2] == "acc"
-            a = int(inst[4] if is_addition else inst[2])
+            a, is_addition, cond, b, lt = self.parse_inst(line)
 
-            if len(inst) == 5:
+            if not cond:
                 if is_addition:
                     targets = [[lo - a, hi - a] for lo, hi in targets]
                 else:
                     targets = [[a - hi, a - lo] for lo, hi in targets]
             else:
-                b = int(inst[-1])
-                lt = inst[7] == "<"
                 nxt = []
                 for lo, hi in targets:
                     if is_addition:
